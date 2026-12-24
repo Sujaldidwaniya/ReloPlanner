@@ -1,4 +1,5 @@
 import { useState } from "react"
+import RegionEditor from "./RegionEditor"
 
 function App() {
   const [image, setImage] = useState(null)
@@ -31,7 +32,7 @@ function App() {
       <h1>Upload your house photo</h1>
       <input type="file" accept="image/png, image/jpeg" onChange={handleFile} />
       <p>{message}</p>
-      {image && <img src={image} alt="Your house" width="500" />}
+      {image && <RegionEditor key={image} imageUrl={image} />}
     </div>
   )
   
