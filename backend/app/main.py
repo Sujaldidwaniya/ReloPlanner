@@ -1,5 +1,6 @@
 from fastapi import FastAPI,File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from PIL import Image
 
 
 
@@ -27,6 +28,20 @@ def hello():
 def upload_photo(file: UploadFile=File(...)):
     if file.content_type not in ["image/png","image/jpeg"]:
         raise HTTPException(status_code=400,detail="only png and jpg file allows")
+
+
+    try:
+        with Image.open(file.file) as img:
+            img.load()
+            width,height=img.size
+    except:
+        raise HTTPException(status_code=400,detail="Image is damaged or unreadable")
+
+    if width<600 or height <400:
+        raise HTTPException(status_code=400,detail="Image resolution is low") 
+
+    file.file.seek(0)
+    
 
     extension=".png" if file.content_type =="image/png" else ".jpg"
     new_name=uuid.uuid4().hex + extension
