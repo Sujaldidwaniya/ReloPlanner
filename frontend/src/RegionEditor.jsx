@@ -6,12 +6,19 @@ function RegionEditor({ imageUrl }) {
   const [points, setPoints] = useState([])
   const [regions, setRegions] = useState([])
   const [type, setType] = useState("Main wall")
+  const [materials, setMaterials] = useState([])
 
   useEffect(() => {
     const img = new window.Image()
     img.onload = () => setPhoto(img)
     img.src = imageUrl
   }, [imageUrl])
+
+  useEffect(() => {
+  fetch("http://127.0.0.1:8000/api/materials")
+    .then((response) => response.json())
+    .then(setMaterials)
+}, [])
 
   if (!photo) return <p>Loading...</p>
 
@@ -28,6 +35,12 @@ function RegionEditor({ imageUrl }) {
     setRegions([...regions, { id: Date.now(), type, points }])
     setPoints([])
   }
+
+  function chooseMaterial(regionId, materialId) {
+  setRegions(regions.map((r) =>
+    r.id === regionId ? { ...r, materialId: Number(materialId) } : r
+  ))
+}
 
   return (
     <div>
@@ -47,7 +60,7 @@ function RegionEditor({ imageUrl }) {
           <Image image={photo} />
           {regions.map((r) => (
             <Line key={r.id} points={flat(r.points)} closed
-                  fill="rgba(0,0,255,0.3)" stroke="blue" strokeWidth={2 / scale} />
+                  fill={materials.find((m) => m.id === r.materialId)?.color || "rgba(0,0,255,0.3)"} />
           ))}
           <Line points={flat(points)} closed={points.length > 2}
                 stroke="red" strokeWidth={2 / scale} />
@@ -58,10 +71,24 @@ function RegionEditor({ imageUrl }) {
       </Stage>
 
       <ul>
-        {regions.map((r) => (
-          <li key={r.id}>{r.type}</li>
-        ))}
-      </ul>
+  {regions.map((r) => (
+    <li key={r.id}>
+      {r.type}
+      {r.type !== "Window" && (
+        <select value={r.materialId || ""}
+                onChange={(e) => chooseMaterial(r.id, e.target.value)}>
+          <option value="">Choose material</option>
+          {materials.filter((m) => m.for.includes(r.type)).map((m) => (
+            <option key={m.id} value={m.id}>{m.name}</option>
+          ))}
+        </select>
+      )}
+      <button onClick={() => setRegions(regions.filter((x) => x.id !== r.id))}>
+        Delete
+      </button>
+    </li>
+  ))}
+</ul>
     </div>
   )
 }

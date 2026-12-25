@@ -50,3 +50,27 @@ def upload_photo(file: UploadFile=File(...)):
         shutil.copyfileobj(file.file,saved_file)
 
     return {"filename":new_name}
+
+
+SURFACES = ["Main wall", "Balcony", "Pillar"]
+
+MATERIALS = [
+    {"id": 1, "name": "Exterior paint", "color": "rgba(230,200,150,0.6)",
+     "unit": "litre", "rate": 350, "labour_rate": 20, "for": SURFACES},
+
+    {"id": 2, "name": "Stone cladding", "color": "rgba(120,110,100,0.7)",
+     "unit": "sq ft", "rate": 180, "labour_rate": 50, "for": SURFACES},
+
+    {"id": 3, "name": "Glass railing", "color": "rgba(150,210,230,0.5)",
+     "unit": "running ft", "rate": 1200, "labour_rate": 200, "for": ["Railing"]},
+
+    {"id": 4, "name": "Texture finish", "color": "rgba(190,190,180,0.7)",
+    "unit": "sq ft", "rate": 90, "labour_rate": 30, "for": SURFACES},
+
+    {"id": 5, "name": "Metal railing", "color": "rgba(80,80,90,0.7)",
+    "unit": "running ft", "rate": 700, "labour_rate": 150, "for": ["Railing"]},
+]
+
+@app.get("/api/materials")
+def get_materials():
+    return MATERIALS
