@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { Stage, Layer, Image, Line, Circle } from "react-konva"
+
 const API = "http://127.0.0.1:8000"
 
 function RegionEditor({ imageUrl }) {
@@ -11,6 +12,7 @@ function RegionEditor({ imageUrl }) {
   const [reference, setReference] = useState([])
   const [feet, setFeet] = useState(3)
   const [sizes, setSizes] = useState({})
+  const [result, setResult] = useState(null)
 
   useEffect(() => {
     const img = new window.Image()
@@ -19,16 +21,21 @@ function RegionEditor({ imageUrl }) {
   }, [imageUrl])
 
   useEffect(() => {
-  fetch("http://127.0.0.1:8000/api/materials")
-    .then((response) => response.json())
-    .then(setMaterials)
-}, [])
+    fetch(API + "/api/materials")
+      .then((response) => response.json())
+      .then(setMaterials)
+  }, [])
 
   if (!photo) return <p>Loading...</p>
 
   const scale = 700 / photo.width
   const flat = (list) => list.flatMap((p) => [p.x, p.y])
   const colorOf = (r) => materials.find((m) => m.id === r.materialId)?.color
+
+  function clearResults() {
+    setSizes({})
+    setResult(null)
+  }
 
   function handleClick(event) {
     const pos = event.target.getStage().getPointerPosition()
@@ -39,40 +46,51 @@ function RegionEditor({ imageUrl }) {
     if (points.length < (type === "Railing" ? 2 : 3)) return
     setRegions([...regions, { id: Date.now(), type, points }])
     setPoints([])
+    clearResults()
   }
 
   function chooseMaterial(regionId, materialId) {
-  setRegions(regions.map((r) =>
-    r.id === regionId ? { ...r, materialId: Number(materialId) } : r
-  ))
-}
+    setRegions(regions.map((r) =>
+      r.id === regionId ? { ...r, materialId: Number(materialId) } : r
+    ))
+    clearResults()
+  }
 
-function saveReference() {
+  function deleteRegion(regionId) {
+    setRegions(regions.filter((r) => r.id !== regionId))
+    clearResults()
+  }
+
+  function saveReference() {
     if (points.length !== 2) return alert("Click exactly 2 points")
     setReference(points)
     setPoints([])
-    setSizes({})
+    clearResults()
   }
 
-    async function calculate() {
+  async function send(path) {
     if (reference.length !== 2) return alert("First click 2 points, then press Set reference")
     if (Number(feet) <= 0) return alert("Enter the width in feet")
     if (regions.length === 0) return alert("Save at least one region")
 
-    const response = await fetch(API + "/api/measure", {
+    const response = await fetch(API + path, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ reference, feet: Number(feet), regions }),
     })
-
-    if (!response.ok) {
-      const error = await response.json()
-      console.log(JSON.stringify(error.detail))
-      return alert("Backend rejected the data. Check the Console.")
-    }
-    setSizes(await response.json())
+    if (!response.ok) return alert("Calculation failed. Check the backend terminal.")
+    return response.json()
   }
 
+  async function calculate() {
+    const data = await send("/api/measure")
+    if (data) setSizes(data)
+  }
+
+  async function estimateCost() {
+    const data = await send("/api/estimate")
+    if (data) setResult(data)
+  }
 
   return (
     <div>
@@ -87,8 +105,9 @@ function saveReference() {
       <button onClick={() => setPoints(points.slice(0, -1))}>Undo point</button>
       <button onClick={saveReference}>Set reference</button>
       <input type="number" value={feet}
-             onChange={(e) => { setFeet(e.target.value); setSizes({}) }} /> ft
+             onChange={(e) => { setFeet(e.target.value); clearResults() }} /> ft
       <button onClick={calculate}>Calculate sizes</button>
+      <button onClick={estimateCost}>Estimate cost</button>
 
       <Stage width={700} height={photo.height * scale}
              scaleX={scale} scaleY={scale} onClick={handleClick}>
@@ -121,12 +140,23 @@ function saveReference() {
                 ))}
               </select>
             )}
-            <button onClick={() => setRegions(regions.filter((x) => x.id !== r.id))}>
-              Delete
-            </button>
+            <button onClick={() => deleteRegion(r.id)}>Delete</button>
           </li>
         ))}
       </ul>
+
+      {result && (
+        <div>
+          <h2>Cost estimate</h2>
+          {result.items.map((i) => (
+            <p key={i.id}>
+              {i.section}, {i.material}: size {i.size}, quantity {i.quantity} {i.unit},
+              material ₹{i.material_cost} + labour ₹{i.labour_cost} = ₹{i.total}
+            </p>
+          ))}
+          <h3>Grand total: ₹{result.grand_total}</h3>
+        </div>
+      )}
     </div>
   )
 }

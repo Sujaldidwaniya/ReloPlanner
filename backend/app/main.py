@@ -4,7 +4,7 @@ from PIL import Image
 from pydantic import BaseModel, Field
 from math import dist
 
-from app.calc import polygon_area, line_length
+from app.calc import polygon_area, line_length,estimate_item
 
 
 
@@ -60,19 +60,22 @@ SURFACES = ["Main wall", "Balcony", "Pillar"]
 
 MATERIALS = [
     {"id": 1, "name": "Exterior paint", "color": "rgba(230,200,150,0.6)",
-     "unit": "litre", "rate": 350, "labour_rate": 20, "for": SURFACES},
+     "unit": "litre", "rate": 350, "labour_rate": 20, "for": SURFACES,
+     "coats": 2, "coverage": 100},
 
     {"id": 2, "name": "Stone cladding", "color": "rgba(120,110,100,0.7)",
      "unit": "sq ft", "rate": 180, "labour_rate": 50, "for": SURFACES},
 
     {"id": 3, "name": "Glass railing", "color": "rgba(150,210,230,0.5)",
-     "unit": "running ft", "rate": 1200, "labour_rate": 200, "for": ["Railing"]},
+     "unit": "running ft", "rate": 1200, "labour_rate": 200, "for": ["Railing"],
+     "waste": 0},
 
     {"id": 4, "name": "Texture finish", "color": "rgba(190,190,180,0.7)",
-    "unit": "sq ft", "rate": 90, "labour_rate": 30, "for": SURFACES},
-
+     "unit": "sq ft", "rate": 90, "labour_rate": 30, "for": SURFACES},
+     
     {"id": 5, "name": "Metal railing", "color": "rgba(80,80,90,0.7)",
-    "unit": "running ft", "rate": 700, "labour_rate": 150, "for": ["Railing"]},
+     "unit": "running ft", "rate": 700, "labour_rate": 150, "for": ["Railing"],
+     "waste": 0},
 ]
 
 @app.get("/api/materials")
@@ -88,11 +91,28 @@ class Region(BaseModel):
     id: int
     type: str
     points: list[Point]
+    materialId: int | None = None
 
 class MeasureRequest(BaseModel):
     reference: list[Point] = Field(min_length=2, max_length=2)
     feet: float = Field(gt=0)
     regions: list[Region]
+
+def get_scale(data):
+    a, b = [(p.x, p.y) for p in data.reference]
+    if a == b:
+        raise HTTPException(status_code=400, detail="Reference points are the same")
+    return data.feet / dist(a, b)
+
+def is_inside(point, polygon):
+    x, y = point
+    inside = False
+    for i in range(len(polygon)):
+        x1, y1 = polygon[i - 1]
+        x2, y2 = polygon[i]
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+            inside = not inside
+    return inside
 
 
 @app.post("/api/measure")
@@ -110,4 +130,33 @@ def measure(data: MeasureRequest):
         else:
             results[r.id] = f"{polygon_area(pts) * scale**2:.1f} sq ft"
     return results
+
+@app.post("/api/estimate")
+def estimate(data: MeasureRequest):
+    scale = get_scale(data)
+    windows = [[(p.x, p.y) for p in r.points]
+               for r in data.regions if r.type == "Window"]
+    items = []
+
+    for r in data.regions:
+        m = next((m for m in MATERIALS if m["id"] == r.materialId), None)
+        if m is None:
+            continue
+
+        pts = [(p.x, p.y) for p in r.points]
+        if r.type == "Railing":
+            size = line_length(pts) * scale
+        else:
+            area = polygon_area(pts)
+            for w in windows:
+                center = (sum(x for x, y in w) / len(w),
+                          sum(y for x, y in w) / len(w))
+                if is_inside(center, pts):
+                    area -= polygon_area(w)
+            size = max(area, 0) * scale**2
+
+        items.append({"id": r.id, "section": r.type, "material": m["name"],
+                      "unit": m["unit"], **estimate_item(size, m)})
+
+    return {"items": items, "grand_total": sum(i["total"] for i in items)}
 
