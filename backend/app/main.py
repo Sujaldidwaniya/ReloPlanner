@@ -1,6 +1,10 @@
 from fastapi import FastAPI,File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image
+from pydantic import BaseModel, Field
+from math import dist
+
+from app.calc import polygon_area, line_length
 
 
 
@@ -74,3 +78,36 @@ MATERIALS = [
 @app.get("/api/materials")
 def get_materials():
     return MATERIALS
+
+class Point(BaseModel):
+    x: float
+    y: float
+
+
+class Region(BaseModel):
+    id: int
+    type: str
+    points: list[Point]
+
+class MeasureRequest(BaseModel):
+    reference: list[Point] = Field(min_length=2, max_length=2)
+    feet: float = Field(gt=0)
+    regions: list[Region]
+
+
+@app.post("/api/measure")
+def measure(data: MeasureRequest):
+    a, b = [(p.x, p.y) for p in data.reference]
+    if a == b:
+        raise HTTPException(status_code=400, detail="Reference points are the same")
+    scale = data.feet / dist(a, b)
+
+    results = {}
+    for r in data.regions:
+        pts = [(p.x, p.y) for p in r.points]
+        if r.type == "Railing":
+            results[r.id] = f"{line_length(pts) * scale:.1f} running ft"
+        else:
+            results[r.id] = f"{polygon_area(pts) * scale**2:.1f} sq ft"
+    return results
+

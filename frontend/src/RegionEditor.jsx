@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { Stage, Layer, Image, Line, Circle } from "react-konva"
+const API = "http://127.0.0.1:8000"
 
 function RegionEditor({ imageUrl }) {
   const [photo, setPhoto] = useState(null)
@@ -7,6 +8,9 @@ function RegionEditor({ imageUrl }) {
   const [regions, setRegions] = useState([])
   const [type, setType] = useState("Main wall")
   const [materials, setMaterials] = useState([])
+  const [reference, setReference] = useState([])
+  const [feet, setFeet] = useState(3)
+  const [sizes, setSizes] = useState({})
 
   useEffect(() => {
     const img = new window.Image()
@@ -24,6 +28,7 @@ function RegionEditor({ imageUrl }) {
 
   const scale = 700 / photo.width
   const flat = (list) => list.flatMap((p) => [p.x, p.y])
+  const colorOf = (r) => materials.find((m) => m.id === r.materialId)?.color
 
   function handleClick(event) {
     const pos = event.target.getStage().getPointerPosition()
@@ -31,7 +36,7 @@ function RegionEditor({ imageUrl }) {
   }
 
   function saveRegion() {
-    if (points.length < 3) return
+    if (points.length < (type === "Railing" ? 2 : 3)) return
     setRegions([...regions, { id: Date.now(), type, points }])
     setPoints([])
   }
@@ -41,6 +46,33 @@ function RegionEditor({ imageUrl }) {
     r.id === regionId ? { ...r, materialId: Number(materialId) } : r
   ))
 }
+
+function saveReference() {
+    if (points.length !== 2) return alert("Click exactly 2 points")
+    setReference(points)
+    setPoints([])
+    setSizes({})
+  }
+
+    async function calculate() {
+    if (reference.length !== 2) return alert("First click 2 points, then press Set reference")
+    if (Number(feet) <= 0) return alert("Enter the width in feet")
+    if (regions.length === 0) return alert("Save at least one region")
+
+    const response = await fetch(API + "/api/measure", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reference, feet: Number(feet), regions }),
+    })
+
+    if (!response.ok) {
+      const error = await response.json()
+      console.log(JSON.stringify(error.detail))
+      return alert("Backend rejected the data. Check the Console.")
+    }
+    setSizes(await response.json())
+  }
+
 
   return (
     <div>
@@ -53,17 +85,23 @@ function RegionEditor({ imageUrl }) {
       </select>
       <button onClick={saveRegion}>Save region</button>
       <button onClick={() => setPoints(points.slice(0, -1))}>Undo point</button>
+      <button onClick={saveReference}>Set reference</button>
+      <input type="number" value={feet}
+             onChange={(e) => { setFeet(e.target.value); setSizes({}) }} /> ft
+      <button onClick={calculate}>Calculate sizes</button>
 
       <Stage width={700} height={photo.height * scale}
              scaleX={scale} scaleY={scale} onClick={handleClick}>
         <Layer>
           <Image image={photo} />
           {regions.map((r) => (
-            <Line key={r.id} points={flat(r.points)} closed
-                  fill={materials.find((m) => m.id === r.materialId)?.color || "rgba(0,0,255,0.3)"} />
+            <Line key={r.id} points={flat(r.points)} closed={r.type !== "Railing"}
+                  fill={colorOf(r) || "rgba(0,0,255,0.3)"}
+                  stroke={r.type === "Railing" ? colorOf(r) || "blue" : "blue"}
+                  strokeWidth={(r.type === "Railing" ? 6 : 2) / scale} />
           ))}
-          <Line points={flat(points)} closed={points.length > 2}
-                stroke="red" strokeWidth={2 / scale} />
+          <Line points={flat(reference)} stroke="lime" strokeWidth={3 / scale} />
+          <Line points={flat(points)} stroke="red" strokeWidth={2 / scale} />
           {points.map((p, i) => (
             <Circle key={i} x={p.x} y={p.y} radius={5 / scale} fill="red" />
           ))}
@@ -71,24 +109,24 @@ function RegionEditor({ imageUrl }) {
       </Stage>
 
       <ul>
-  {regions.map((r) => (
-    <li key={r.id}>
-      {r.type}
-      {r.type !== "Window" && (
-        <select value={r.materialId || ""}
-                onChange={(e) => chooseMaterial(r.id, e.target.value)}>
-          <option value="">Choose material</option>
-          {materials.filter((m) => m.for.includes(r.type)).map((m) => (
-            <option key={m.id} value={m.id}>{m.name}</option>
-          ))}
-        </select>
-      )}
-      <button onClick={() => setRegions(regions.filter((x) => x.id !== r.id))}>
-        Delete
-      </button>
-    </li>
-  ))}
-</ul>
+        {regions.map((r) => (
+          <li key={r.id}>
+            {r.type} {sizes[r.id]}
+            {r.type !== "Window" && (
+              <select value={r.materialId || ""}
+                      onChange={(e) => chooseMaterial(r.id, e.target.value)}>
+                <option value="">Choose material</option>
+                {materials.filter((m) => m.for.includes(r.type)).map((m) => (
+                  <option key={m.id} value={m.id}>{m.name}</option>
+                ))}
+              </select>
+            )}
+            <button onClick={() => setRegions(regions.filter((x) => x.id !== r.id))}>
+              Delete
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
