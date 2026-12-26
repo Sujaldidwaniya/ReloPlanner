@@ -3,6 +3,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image
 from pydantic import BaseModel, Field
 from math import dist
+from app.database import save_project,list_project,get_project
+from fastapi.staticfiles import StaticFiles
+from app.redesign import make_preview
 
 from app.calc import polygon_area, line_length,estimate_item
 
@@ -23,6 +26,10 @@ app.add_middleware(
 
 UPLOAD_DIR = Path("uploads")
 UPLOAD_DIR.mkdir(exist_ok=True)
+app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
+GENERATED_DIR = Path("generated")
+GENERATED_DIR.mkdir(exist_ok=True)
+app.mount("/generated", StaticFiles(directory="generated"), name="generated")
 
 @app.get("/")
 def hello():
@@ -159,4 +166,43 @@ def estimate(data: MeasureRequest):
                       "unit": m["unit"], **estimate_item(size, m)})
 
     return {"items": items, "grand_total": sum(i["total"] for i in items)}
+
+
+
+class Projectrequest(MeasureRequest):
+    name:str =Field(min_length=1)
+    image:str
+
+@app.post("/api/projects")
+def create_project(project:Projectrequest):
+    data=project.model_dump()
+    data["estimate"]=estimate(project)
+    return {"id":save_project(project.name,data)}
+
+@app.get("/api/projects")
+def all_projects():
+    return list_project()
+
+@app.get("/api/projects/{project_id}")
+def one_project(project_id:int):
+    project=get_project(project_id)
+    if project is None:
+        raise HTTPException(status_code=404,details="Project not found")
+    return project
+
+class PreviewRequest(BaseModel):
+    image: str
+    regions: list[Region]
+
+
+@app.post("/api/preview")
+def preview(data: PreviewRequest):
+    photo_path = UPLOAD_DIR / Path(data.image).name
+    if not photo_path.is_file():
+        raise HTTPException(status_code=404, detail="Photo not found")
+
+    new_name = uuid.uuid4().hex + ".jpg"
+    regions = [r.model_dump() for r in data.regions]
+    make_preview(photo_path, regions, MATERIALS, GENERATED_DIR / new_name)
+    return {"filename": new_name}
 

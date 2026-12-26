@@ -3,16 +3,18 @@ import { Stage, Layer, Image, Line, Circle } from "react-konva"
 
 const API = "http://127.0.0.1:8000"
 
-function RegionEditor({ imageUrl }) {
+function RegionEditor({ imageUrl,filename,saved }) {
   const [photo, setPhoto] = useState(null)
   const [points, setPoints] = useState([])
-  const [regions, setRegions] = useState([])
+  const [regions, setRegions] = useState(saved?.regions || [])
   const [type, setType] = useState("Main wall")
   const [materials, setMaterials] = useState([])
-  const [reference, setReference] = useState([])
-  const [feet, setFeet] = useState(3)
+  const [reference, setReference] = useState(saved?.reference || [])
+  const [feet, setFeet] = useState(saved?.feet || 3)
   const [sizes, setSizes] = useState({})
-  const [result, setResult] = useState(null)
+  const [result, setResult] = useState(saved?.estimate || null)
+  const [name, setName] = useState(saved?.name || "")
+  const [preview, setPreview] = useState("")
 
   useEffect(() => {
     const img = new window.Image()
@@ -35,6 +37,7 @@ function RegionEditor({ imageUrl }) {
   function clearResults() {
     setSizes({})
     setResult(null)
+    setPreview("")
   }
 
   function handleClick(event) {
@@ -92,6 +95,40 @@ function RegionEditor({ imageUrl }) {
     if (data) setResult(data)
   }
 
+  async function saveProject() {
+  if (!name.trim()) return alert("Type a project name")
+  if (!filename) return alert("Photo is not uploaded")
+  if (reference.length !== 2) return alert("Set the reference first")
+  if (Number(feet) <= 0) return alert("Enter the width in feet")
+
+  const response = await fetch(API + "/api/projects", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, image: filename, reference, feet: Number(feet), regions }),
+  })
+  if (!response.ok) {
+  const error = await response.json()
+  console.log(JSON.stringify(error.detail))
+  return alert("Save failed. Check the Console.")
+}
+  const data = await response.json()
+  alert("Saved! Project id: " + data.id)
+}
+
+async function makePreview() {
+  if (!filename) return alert("Photo is not uploaded")
+  if (!regions.some((r) => r.materialId)) return alert("Choose a material first")
+
+  const response = await fetch(API + "/api/preview", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ image: filename, regions }),
+  })
+  if (!response.ok) return alert("Preview failed. Check the backend terminal.")
+  const data = await response.json()
+  setPreview(API + "/generated/" + data.filename)
+}
+
   return (
     <div>
       <select value={type} onChange={(e) => setType(e.target.value)}>
@@ -108,6 +145,22 @@ function RegionEditor({ imageUrl }) {
              onChange={(e) => { setFeet(e.target.value); clearResults() }} /> ft
       <button onClick={calculate}>Calculate sizes</button>
       <button onClick={estimateCost}>Estimate cost</button>
+      <input placeholder="Project name" value={name}
+       onChange={(e) => setName(e.target.value)} />
+    <button onClick={saveProject}>Save project</button>
+    <button onClick={makePreview}>Show preview</button>
+    {preview && (
+  <div style={{ display: "flex", gap: 10 }}>
+    <div>
+      <h3>Before</h3>
+      <img src={imageUrl} alt="Before" width="340" />
+    </div>
+    <div>
+      <h3>After (concept preview)</h3>
+      <img src={preview} alt="After" width="340" />
+    </div>
+  </div>
+)}
 
       <Stage width={700} height={photo.height * scale}
              scaleX={scale} scaleY={scale} onClick={handleClick}>
