@@ -15,6 +15,7 @@ function RegionEditor({ imageUrl,filename,saved }) {
   const [result, setResult] = useState(saved?.estimate || null)
   const [name, setName] = useState(saved?.name || "")
   const [preview, setPreview] = useState("")
+  const [projectId, setProjectId] = useState(saved?.id || null)
 
   useEffect(() => {
     const img = new window.Image()
@@ -38,6 +39,7 @@ function RegionEditor({ imageUrl,filename,saved }) {
     setSizes({})
     setResult(null)
     setPreview("")
+    setProjectId(null)
   }
 
   function handleClick(event) {
@@ -95,25 +97,26 @@ function RegionEditor({ imageUrl,filename,saved }) {
     if (data) setResult(data)
   }
 
-  async function saveProject() {
-  if (!name.trim()) return alert("Type a project name")
-  if (!filename) return alert("Photo is not uploaded")
-  if (reference.length !== 2) return alert("Set the reference first")
-  if (Number(feet) <= 0) return alert("Enter the width in feet")
+    async function saveProject() {
+    if (!name.trim()) return alert("Type a project name")
+    if (!filename) return alert("Photo is not uploaded")
+    if (reference.length !== 2) return alert("Set the reference first")
+    if (Number(feet) <= 0) return alert("Enter the width in feet")
 
-  const response = await fetch(API + "/api/projects", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name, image: filename, reference, feet: Number(feet), regions }),
-  })
-  if (!response.ok) {
-  const error = await response.json()
-  console.log(JSON.stringify(error.detail))
-  return alert("Save failed. Check the Console.")
-}
-  const data = await response.json()
-  alert("Saved! Project id: " + data.id)
-}
+    const response = await fetch(API + "/api/projects", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, image: filename, reference, feet: Number(feet), regions }),
+    })
+    if (!response.ok) {
+      const error = await response.json()
+      console.log(JSON.stringify(error.detail))
+      return alert("Save failed. Check the Console.")
+    }
+    const data = await response.json()
+    setProjectId(data.id)
+    alert("Saved! Project id: " + data.id)
+  }
 
 async function makePreview() {
   if (!filename) return alert("Photo is not uploaded")
@@ -149,6 +152,11 @@ async function makePreview() {
        onChange={(e) => setName(e.target.value)} />
     <button onClick={saveProject}>Save project</button>
     <button onClick={makePreview}>Show preview</button>
+    {projectId && (
+  <a href={API + "/api/projects/" + projectId + "/report"}>
+    <button>Download report</button>
+  </a>
+)}
     {preview && (
   <div style={{ display: "flex", gap: 10 }}>
     <div>

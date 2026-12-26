@@ -6,6 +6,8 @@ from math import dist
 from app.database import save_project,list_project,get_project
 from fastapi.staticfiles import StaticFiles
 from app.redesign import make_preview
+from fastapi.responses import FileResponse
+from app.report import make_report
 
 from app.calc import polygon_area, line_length,estimate_item
 
@@ -205,4 +207,26 @@ def preview(data: PreviewRequest):
     regions = [r.model_dump() for r in data.regions]
     make_preview(photo_path, regions, MATERIALS, GENERATED_DIR / new_name)
     return {"filename": new_name}
+
+
+REPORT_DIR = Path("reports")
+REPORT_DIR.mkdir(exist_ok=True)
+
+
+@app.get("/api/projects/{project_id}/report")
+def download_report(project_id: int):
+    project = get_project(project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    photo_path = UPLOAD_DIR / Path(project["image"]).name
+    if not photo_path.is_file():
+        raise HTTPException(status_code=404, detail="Photo not found")
+
+    preview_path = REPORT_DIR / f"preview_{project_id}.jpg"
+    make_preview(photo_path, project["regions"], MATERIALS, preview_path)
+
+    pdf_path = REPORT_DIR / f"report_{project_id}.pdf"
+    make_report(project, photo_path, preview_path, str(pdf_path))
+    return FileResponse(pdf_path, media_type="application/pdf", filename=pdf_path.name)
 
