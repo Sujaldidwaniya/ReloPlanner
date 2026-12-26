@@ -65,28 +65,31 @@ def upload_photo(file: UploadFile=File(...)):
     return {"filename":new_name}
 
 
-SURFACES = ["Main wall", "Balcony", "Pillar"]
+SURFACES = ["Main wall", "Balcony", "Pillar", "Parapet wall", "Gate area", "Roof edge"]
+
+
+def material(id, name, category, description, unit, rate, labour, color, used_on=SURFACES, **extra):
+    return {"id": id, "name": name, "category": category, "description": description,
+            "unit": unit, "rate": rate, "labour_rate": labour, "color": color,
+            "for": used_on, **extra}
+
 
 MATERIALS = [
-    {"id": 1, "name": "Exterior paint", "color": "rgba(230,200,150,0.6)",
-     "unit": "litre", "rate": 350, "labour_rate": 20, "for": SURFACES,
-     "coats": 2, "coverage": 100},
-
-    {"id": 2, "name": "Stone cladding", "color": "rgba(120,110,100,0.7)",
-     "unit": "sq ft", "rate": 180, "labour_rate": 50, "for": SURFACES},
-
-    {"id": 3, "name": "Glass railing", "color": "rgba(150,210,230,0.5)",
-     "unit": "running ft", "rate": 1200, "labour_rate": 200, "for": ["Railing"],
-     "waste": 0},
-
-    {"id": 4, "name": "Texture finish", "color": "rgba(190,190,180,0.7)",
-     "unit": "sq ft", "rate": 90, "labour_rate": 30, "for": SURFACES},
-     
-    {"id": 5, "name": "Metal railing", "color": "rgba(80,80,90,0.7)",
-     "unit": "running ft", "rate": 700, "labour_rate": 150, "for": ["Railing"],
-     "waste": 0},
+    material(1, "Exterior paint", "Paint", "Weatherproof wall paint", "litre", 350, 20,
+             "rgba(230,200,150,0.6)", coats=2, coverage=100),
+    material(2, "Stone cladding", "Stone cladding", "Natural-look stone", "sq ft", 180, 50,
+             "rgba(120,110,100,0.7)"),
+    material(3, "Glass railing", "Glass railing", "Tempered glass", "running ft", 1200, 200,
+             "rgba(150,210,230,0.5)", ["Railing"], waste=0),
+    material(4, "Texture finish", "Texture finish", "Textured exterior coat", "sq ft", 90, 30,
+             "rgba(190,190,180,0.7)"),
+    material(5, "Metal railing", "Metal railing", "Metal safety railing", "running ft", 700, 150,
+             "rgba(80,80,90,0.7)", ["Railing"], waste=0),
+    material(6, "Wall tiles", "Tiles", "Exterior wall tiles", "sq ft", 120, 40,
+             "rgba(180,110,80,0.7)"),
+    material(7, "Decorative panels", "Panels", "Exterior panels", "sq ft", 220, 60,
+             "rgba(130,90,60,0.7)"),
 ]
-
 @app.get("/api/materials")
 def get_materials():
     return MATERIALS
@@ -102,10 +105,20 @@ class Region(BaseModel):
     points: list[Point]
     materialId: int | None = None
 
+class Rate(BaseModel):
+    rate: float | None = Field(None, ge=0)
+    labour_rate: float | None = Field(None, ge=0)
+    coverage: float | None = Field(None, gt=0)
+    coats: int | None = Field(None, ge=1)
+    waste: float | None = Field(None, ge=0, le=1)
+
 class MeasureRequest(BaseModel):
     reference: list[Point] = Field(min_length=2, max_length=2)
     feet: float = Field(gt=0)
     regions: list[Region]
+    rates: dict[int, Rate] = {}
+
+
 
 def get_scale(data):
     a, b = [(p.x, p.y) for p in data.reference]
@@ -151,6 +164,8 @@ def estimate(data: MeasureRequest):
         m = next((m for m in MATERIALS if m["id"] == r.materialId), None)
         if m is None:
             continue
+        if m["id"] in data.rates:
+            m = {**m, **data.rates[m["id"]].model_dump(exclude_none=True)}
 
         pts = [(p.x, p.y) for p in r.points]
         if r.type == "Railing":

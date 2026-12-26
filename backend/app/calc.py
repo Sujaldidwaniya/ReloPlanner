@@ -27,4 +27,9 @@ def estimate_item(size, m):
         "material_cost": material_cost,
         "labour_cost": labour_cost,
         "total": material_cost + labour_cost,
+        "rate": m["rate"],
+        "labour_rate": m["labour_rate"],
+        "coats": coats,
+        "coverage": coverage,
+        "waste": waste,
     }

@@ -35,6 +35,20 @@ def make_report(project, photo_path, preview_path, output_path):
                     ("BACKGROUND", (0, 0), (-1, 0), colors.lightgrey),
                     ("FONTSIZE", (0, 0), (-1, -1), 8)])
 
+    rate_rows = [["Section", "Rate Rs", "Labour Rs", "Coats", "Coverage", "Wastage"]]
+    for i in project["estimate"]["items"]:
+        unit = "ft" if i["unit"] == "running ft" else "sq ft"
+        rate_rows.append([i["section"],
+                          f'{i.get("rate", "-")} per {i["unit"]}',
+                          f'{i.get("labour_rate", "-")} per {unit}',
+                          i.get("coats", "-"),
+                          i.get("coverage", "-"),
+                          f'{i.get("waste", 0) * 100:.0f}%'])
+
+    rate_table = Table(rate_rows)
+    rate_table.setStyle([("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+                         ("FONTSIZE", (0, 0), (-1, -1), 8)])
+
     story = [
         Paragraph("Exterior Renovation Report", styles["Title"]),
         Paragraph(f'Project: {escape(project["name"])} (ID {project["id"]})', normal),
@@ -46,6 +60,8 @@ def make_report(project, photo_path, preview_path, output_path):
         Paragraph("Materials, quantities and cost", heading),
         table,
         Paragraph(f'Grand total: Rs {project["estimate"]["grand_total"]}', heading),
+        Paragraph("Rates and wastage used", heading),
+        rate_table,
         Paragraph("Assumptions and limitations", heading),
         Paragraph(f'Reference width used: {project["feet"]} ft (entered or assumed).', normal),
         Paragraph("Sizes are estimates from one photo. Rates are sample values. "
