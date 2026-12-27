@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { Stage, Layer, Image, Line, Circle } from "react-konva"
 
-const API = "http://127.0.0.1:8000"
+const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000"
 const TYPES = ["Main wall", "Window", "Balcony", "Pillar", "Railing", "Parapet wall", "Gate area", "Roof edge"]
 
 function RegionEditor({ imageUrl, filename, saved, step, setStep }) {

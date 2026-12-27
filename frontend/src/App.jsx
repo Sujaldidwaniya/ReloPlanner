@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
-import RegionEditor from "./RegionEditor"
+import RegionEditor from "./Regioneditor"
 
-const API = "http://127.0.0.1:8000"
+const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000"
 const PATHS = ["dashboard", "upload", "regions", "materials", "preview", "estimate", "report"]
 const stepFromUrl = () => Math.max(PATHS.indexOf(window.location.hash.slice(2)), 0) + 1
 

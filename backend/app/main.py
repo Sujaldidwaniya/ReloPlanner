@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from app.redesign import make_preview
 from fastapi.responses import FileResponse
 from app.report import make_report
+import os
 
 from app.calc import polygon_area, line_length,estimate_item
 
@@ -22,7 +23,7 @@ app=FastAPI()
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=["http://localhost:5173", os.getenv("FRONTEND_URL", "")],
     allow_methods=["*"],
     allow_headers=["*"],
 )
