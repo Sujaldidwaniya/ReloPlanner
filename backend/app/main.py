@@ -3,13 +3,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image
 from pydantic import BaseModel, Field
 from math import dist
-from app.database import save_project,list_project,get_project
+from app.database import save_project,list_project,get_project,delete_project
 from fastapi.staticfiles import StaticFiles
 from app.redesign import make_preview
 from fastapi.responses import FileResponse
 from app.report import make_report
 
 from app.calc import polygon_area, line_length,estimate_item
+
 
 
 
@@ -245,3 +246,9 @@ def download_report(project_id: int):
     make_report(project, photo_path, preview_path, str(pdf_path))
     return FileResponse(pdf_path, media_type="application/pdf", filename=pdf_path.name)
 
+
+@app.delete("/api/projects/{project_id}")     
+def remove_project(project_id: int):
+    if delete_project(project_id) == 0:       
+        raise HTTPException(status_code=404, detail="Project not found")
+    return {"deleted": project_id}           

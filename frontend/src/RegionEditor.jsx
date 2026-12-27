@@ -33,7 +33,8 @@ function RegionEditor({ imageUrl, filename, saved, step, setStep }) {
 
   if (!photo) return <p>Loading...</p>
 
-  const scale = 700 / photo.width
+  const stageWidth = Math.min(1040, window.innerWidth - 110)   
+  const scale = stageWidth / photo.width                       
   const flat = (list) => list.flatMap((p) => [p.x, p.y])
   const materialOf = (r) => materials.find((m) => m.id === r.materialId)
   const current = regions.find((r) => r.id === selected)
@@ -200,7 +201,7 @@ function RegionEditor({ imageUrl, filename, saved, step, setStep }) {
       )}
 
       {(step === 3 || step === 4) && (
-        <Stage width={700} height={photo.height * scale} scaleX={scale} scaleY={scale} onClick={handleClick}>
+        <Stage width={stageWidth} height={photo.height * scale} scaleX={scale} scaleY={scale} onClick={handleClick}>
           <Layer>
             <Image image={photo} />
             {regions.map((r) => (

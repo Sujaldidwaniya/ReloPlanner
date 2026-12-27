@@ -44,3 +44,11 @@ def get_project(project_id):
         return None
     else:
         return {"id":project_id,"name":row[0],**json.loads(row[1])}
+    
+
+def delete_project(project_id):     
+    con = connect()                  
+    cursor = con.execute("DELETE FROM projects WHERE id = ?", (project_id,))   
+    con.commit()                    
+    con.close()                      
+    return cursor.rowcount           
