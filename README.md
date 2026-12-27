@@ -2,6 +2,7 @@
 
 A web app where a homeowner uploads a house photo, marks its parts, tries materials, sees a preview, gets an approximate cost and downloads a PDF report.
 
+Live -https://reloplanner-frontend.onrender.com
 ## Features
 
 - Upload a JPG or PNG with file type, readability and size checks (minimum 600 × 400)
@@ -69,7 +70,6 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. API documentation is at http://127.0.0.1:8000/docs.
 
 ## Main API endpoints
 
