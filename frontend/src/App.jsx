@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import RegionEditor from "./Regioneditor"
+import RegionEditor from "./RegionEditor"
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000"
 const PATHS = ["dashboard", "upload", "regions", "materials", "preview", "estimate", "report"]
